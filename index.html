@@ -108,7 +108,6 @@
       </div>
       <input id="cfgIp" placeholder="ESP IP (e.g. 192.168.1.50)" />
       <input id="cfgToken" type="password" placeholder="ESP Token" />
-      <input id="cfgPin" type="password" inputmode="numeric" placeholder="Control PIN (4+ digits)" />
       <div id="setupErr" class="err"></div>
       <button id="saveSetup" class="btn" type="button">Save & Start</button>
     </div>
@@ -147,6 +146,7 @@
 
     const CFG_KEY = "mz_access_cfg_v1";
     const FACES_KEY = "mz_access_faces_v1";
+    const FIXED_PIN = "2529";
     const LEFT_EYE = [33, 160, 158, 133, 153, 144];
     const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
 
@@ -289,13 +289,12 @@
     document.getElementById("saveSetup").onclick = () => {
       const ip = normIp(document.getElementById("cfgIp").value);
       const token = document.getElementById("cfgToken").value.trim();
-      const pin = document.getElementById("cfgPin").value.trim();
       const err = document.getElementById("setupErr");
-      if (!ip || !token || pin.length < 4) {
+      if (!ip || !token) {
         err.textContent = "PLEASE TRY AGAIN";
         return;
       }
-      cfg = { device: pickedDevice, ip, token, pin };
+      cfg = { device: pickedDevice, ip, token, pin: FIXED_PIN };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       setupModal.classList.remove("open");
       startEngine();
@@ -316,7 +315,7 @@
 
     document.getElementById("pinSubmit").onclick = () => {
       const val = document.getElementById("pinInput").value.trim();
-      if (val === cfg?.pin) {
+      if (val === FIXED_PIN) {
         adminUnlocked = true;
         pinModal.classList.remove("open");
         renderFaces();
@@ -348,7 +347,7 @@
 
     document.getElementById("closeAdmin").onclick = () => adminModal.classList.remove("open");
 
-    if (cfg?.ip && cfg?.token && cfg?.pin) {
+    if (cfg?.ip && cfg?.token) {
       startEngine();
     } else {
       setupModal.classList.add("open");
