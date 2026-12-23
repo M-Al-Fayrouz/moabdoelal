@@ -2,54 +2,163 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Face Unlock -> ESP</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Mohamed Zedan — Face Access OS</title>
   <style>
-    body {
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-2: #131f38;
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 20% 0%, #112040 0%, var(--bg) 58%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+    }
+    .app {
       display: flex;
       flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+    }
+    /* شريط علوي أنيق */
+    .topbar {
+      display: flex;
       align-items: center;
-      padding: 16px;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
       gap: 12px;
     }
-    .panel {
-      width: 100%;
-      max-width: 640px;
+    .brand-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0284c7, #22c55e);
       display: grid;
-      grid-template-columns: 1fr 1fr auto;
-      gap: 8px;
+      place-items: center;
+      font-weight: 800;
+      color: #04101d;
+      letter-spacing: -0.5px;
     }
-    input, button {
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      font-size: 14px;
-    }
-    input {
-      background: #1e293b;
-      color: #f8fafc;
-    }
-    button {
-      background: #2563eb;
-      color: #fff;
-      border: none;
-      cursor: pointer;
+    .brand-title { font-size: 15px; font-weight: 700; line-height: 1.2; }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--accent);
+      letter-spacing: 0.4px;
       font-weight: 600;
     }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .stage {
-      position: relative;
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.08s ease, opacity 0.2s ease, background 0.2s ease;
+    }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      border-color: transparent;
+      color: #04121e;
+    }
+    .btn-ok {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+    }
+
+    /* شاشة الإعداد الأولي (تظهر مرة واحدة ثم تُحفظ) */
+    .setup-screen {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      overflow: auto;
+    }
+    .card {
       width: 100%;
-      max-width: 640px;
-      aspect-ratio: 4 / 3;
+      max-width: 520px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card h1 { margin: 0; font-size: 20px; }
+    .card p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 6px; }
+    input {
+      width: 100%;
+      padding: 11px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #080e1a;
+      color: var(--text);
+      font-size: 14px;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    /* شاشة النظام الرئيسية */
+    .kiosk-screen {
+      flex: 1;
+      display: none;
+      grid-template-columns: 1.45fr 0.85fr;
+      gap: 14px;
+      padding: 14px;
+      min-height: 0;
+    }
+    .kiosk-screen.active { display: grid; }
+    @media (max-width: 900px) {
+      .kiosk-screen.active { grid-template-columns: 1fr; overflow: auto; }
+      html, body { overflow: auto; }
+    }
+
+    .camera-box {
+      position: relative;
       background: #020617;
-      border-radius: 12px;
+      border: 1px solid var(--border);
+      border-radius: 18px;
       overflow: hidden;
-      border: 1px solid #1e293b;
+      min-height: 320px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     video, canvas {
       position: absolute;
@@ -59,177 +168,473 @@
       object-fit: cover;
       transform: scaleX(-1);
     }
-    .status {
-      width: 100%;
-      max-width: 640px;
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: #1e293b;
-      font-size: 14px;
+    .hud-top {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      left: 12px;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 3;
+      pointer-events: none;
+    }
+    .pill {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(2, 6, 23, 0.72);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      backdrop-filter: blur(8px);
+    }
+    .hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      right: 12px;
+      left: 12px;
+      z-index: 3;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(2, 6, 23, 0.78);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+    }
+    .panel-box {
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-box h3 { margin: 0; font-size: 14px; }
+    .enroll-row { display: flex; gap: 8px; }
+    .faces-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 260px;
+      overflow: auto;
+    }
+    .face-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: #091120;
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .face-meta { color: var(--muted); font-size: 11px; }
+    .hidden { display: none !important; }
+    .footer-credit {
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      padding: 6px 12px 10px;
     }
   </style>
 </head>
 <body>
-  <div class="panel">
-    <input id="espIp" type="text" placeholder="IP الـ ESP (مثال: 192.168.1.50)" />
-    <input id="token" type="password" placeholder="SECRET_TOKEN" />
-    <button id="startBtn" type="button">تشغيل</button>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">MZ</div>
+        <div>
+          <div class="brand-title">Face Access System</div>
+          <div class="brand-sub">Built by Mohamed Zedan</div>
+        </div>
+      </div>
+      <div class="actions">
+        <span id="espBadge" class="pill">ESP: غير مرتبط</span>
+        <button id="fsBtn" type="button">ملء الشاشة</button>
+        <button id="settingsBtn" type="button" class="hidden">إعدادات الربط</button>
+      </div>
+    </header>
+
+    <!-- 1) شاشة التسجيل والربط الأولي (تُحفظ نهائياً بعد الإكمال) -->
+    <section id="setupScreen" class="setup-screen">
+      <div class="card">
+        <h1>إعداد النظام وربط ESP</h1>
+        <p>هذه الشاشة تظهر مرة واحدة فقط لحفظ بيانات الربط مع الـ ESP، وبعدها ينتقل الجهاز تلقائياً إلى وضع النظام الكامل.</p>
+
+        <div>
+          <label for="setupIp">عنوان IP للـ ESP</label>
+          <input id="setupIp" type="text" placeholder="مثال: 192.168.1.50" />
+        </div>
+
+        <div class="row-2">
+          <div>
+            <label for="setupToken">SECRET_TOKEN</label>
+            <input id="setupToken" type="password" placeholder="رمز التحقق" />
+          </div>
+          <div>
+            <label for="setupThreshold">حد التطابق (أقل = أدق)</label>
+            <input id="setupThreshold" type="number" step="0.02" min="0.35" max="0.7" value="0.52" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="testEspBtn" type="button">اختبار نبضة ESP</button>
+          <button id="saveSetupBtn" type="button" class="btn-primary" style="flex:1">حفظ وتشغيل النظام</button>
+        </div>
+
+        <div id="setupMsg" class="pill" style="border-radius:10px">جاهز للإعداد</div>
+      </div>
+    </section>
+
+    <!-- 2) شاشة النظام الرئيسية والتحكم بالوشوش -->
+    <main id="kioskScreen" class="kiosk-screen">
+      <div class="camera-box">
+        <div class="hud-top">
+          <span id="matchBadge" class="pill">بانتظار الوجه</span>
+          <span id="blinkBadge" class="pill">الرمش: غير مؤكد</span>
+        </div>
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="hud-bottom">
+          <span id="liveStatus">جاري تجهيز الكاميرا...</span>
+          <button id="manualUnlockBtn" type="button" class="btn-ok">فتح يدوي</button>
+        </div>
+      </div>
+
+      <aside class="sidebar">
+        <div class="panel-box">
+          <h3>إضافة / تسجيل وجه جديد</h3>
+          <div class="enroll-row">
+            <input id="personName" type="text" placeholder="اسم الشخص (مثال: Mohamed)" />
+            <button id="enrollBtn" type="button" class="btn-primary">حفظ الوجه</button>
+          </div>
+          <span class="face-meta">نصيحة: سجّل 2–3 لقطات لنفس الشخص بزوايا خفيفة لرفع الدقة.</span>
+        </div>
+
+        <div class="panel-box" style="flex:1; min-height:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>الوشوش المسموح لها (<span id="faceCount">0</span>)</h3>
+            <button id="clearFacesBtn" type="button" class="btn-danger" style="padding:6px 10px; font-size:11px;">حذف الكل</button>
+          </div>
+          <div id="facesList" class="faces-list"></div>
+        </div>
+      </aside>
+    </main>
+
+    <div class="footer-credit">Face Access OS • Crafted by Mohamed Zedan</div>
   </div>
 
-  <div class="stage">
-    <video id="video" playsinline muted></video>
-    <canvas id="overlay"></canvas>
-  </div>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <script>
+    const STORAGE_KEYS = {
+      config: "mz_face_os_config_v1",
+      faces: "mz_face_os_faces_v1"
+    };
+    const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
 
-  <div id="status" class="status">الحالة: بانتظار التشغيل</div>
-
-  <script type="module">
-    import {
-      FaceLandmarker,
-      FilesetResolver
-    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+    const setupScreen = document.getElementById("setupScreen");
+    const kioskScreen = document.getElementById("kioskScreen");
+    const settingsBtn = document.getElementById("settingsBtn");
+    const fsBtn = document.getElementById("fsBtn");
+    const espBadge = document.getElementById("espBadge");
+    const matchBadge = document.getElementById("matchBadge");
+    const blinkBadge = document.getElementById("blinkBadge");
+    const liveStatus = document.getElementById("liveStatus");
+    const facesList = document.getElementById("facesList");
+    const faceCount = document.getElementById("faceCount");
 
     const video = document.getElementById("video");
     const canvas = document.getElementById("overlay");
     const ctx = canvas.getContext("2d");
-    const statusEl = document.getElementById("status");
-    const startBtn = document.getElementById("startBtn");
-    const espIpInput = document.getElementById("espIp");
-    const tokenInput = document.getElementById("token");
 
-    // حفظ الإعدادات محلياً على الآيباد
-    espIpInput.value = localStorage.getItem("esp_ip") || "";
-    tokenInput.value = localStorage.getItem("esp_token") || "";
-
-    const LEFT_EYE = [33, 160, 158, 133, 153, 144];
-    const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
-    const EAR_THRESHOLD = 0.21;
-    const COOLDOWN_MS = 4000;
-
-    let landmarker = null;
-    let running = false;
+    let config = loadConfig();
+    let savedFaces = loadFaces();
+    let modelsReady = false;
+    let cameraStarted = false;
     let closedFrames = 0;
+    let blinkVerifiedAt = 0;
     let lastUnlockAt = 0;
+    let latestDetection = null;
 
-    function setStatus(msg) {
-      statusEl.textContent = `الحالة: ${msg}`;
+    function loadConfig() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.config) || "null"); }
+      catch { return null; }
+    }
+    function saveConfig(cfg) {
+      config = cfg;
+      localStorage.setItem(STORAGE_KEYS.config, JSON.stringify(cfg));
+    }
+    function loadFaces() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.faces) || "[]"); }
+      catch { return []; }
+    }
+    function saveFaces() {
+      localStorage.setItem(STORAGE_KEYS.faces, JSON.stringify(savedFaces));
+      renderFaces();
     }
 
-    function dist(a, b) {
-      return Math.hypot(a.x - b.x, a.y - b.y);
+    function normalizeIp(raw) {
+      return (raw || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
     }
 
-    function calcEAR(landmarks, idx) {
-      const v1 = dist(landmarks[idx[1]], landmarks[idx[5]]);
-      const v2 = dist(landmarks[idx[2]], landmarks[idx[4]]);
-      const h = dist(landmarks[idx[0]], landmarks[idx[3]]);
-      return h === 0 ? 0 : (v1 + v2) / (2 * h);
+    function updateEspBadge() {
+      if (!config?.ip) {
+        espBadge.textContent = "ESP: غير مرتبط";
+        return;
+      }
+      espBadge.textContent = `ESP: ${config.ip}`;
     }
 
-    async function triggerEspUnlock() {
+    async function sendUnlockPulse(reason = "face") {
+      if (!config?.ip || !config?.token) return false;
       const now = Date.now();
-      if (now - lastUnlockAt < COOLDOWN_MS) return;
+      if (reason === "face" && now - lastUnlockAt < 4000) return false;
+      lastUnlockAt = now;
 
-      const ip = espIpInput.value.trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
-      const token = tokenInput.value.trim();
-      if (!ip || !token) {
-        setStatus("أدخل IP الـ ESP والـ Token أولاً");
+      const url = `http://${config.ip}/unlock?token=${encodeURIComponent(config.token)}`;
+      try {
+        await fetch(url, { method: "GET", mode: "no-cors", cache: "no-store" });
+        liveStatus.textContent = reason === "face"
+          ? "تم التحقق من الوجه والرمش — تم إرسال نبضة الفتح"
+          : "تم إرسال نبضة فتح يدوية للـ ESP";
+        return true;
+      } catch (err) {
+        liveStatus.textContent = `تعذر الوصول للـ ESP: ${err.message}`;
+        return false;
+      }
+    }
+
+    function renderFaces() {
+      faceCount.textContent = savedFaces.length;
+      if (!savedFaces.length) {
+        facesList.innerHTML = `<div class="face-meta">لا توجد وجوه مسجلة بعد. أضف وجهك من الأعلى.</div>`;
+        return;
+      }
+      facesList.innerHTML = savedFaces.map((f, idx) => `
+        <div class="face-item">
+          <div>
+            <div><strong>${escapeHtml(f.name)}</strong></div>
+            <div class="face-meta">مسجّل: ${new Date(f.createdAt).toLocaleDateString("ar-EG")}</div>
+          </div>
+          <button type="button" class="btn-danger" data-del="${idx}" style="padding:6px 10px; font-size:11px;">حذف</button>
+        </div>
+      `).join("");
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    }
+
+    function eyeAspectRatio(pts) {
+      const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const v1 = dist(pts[1], pts[5]);
+      const v2 = dist(pts[2], pts[4]);
+      const h = dist(pts[0], pts[3]);
+      return h ? (v1 + v2) / (2 * h) : 1;
+    }
+
+    function findBestMatch(descriptor) {
+      if (!savedFaces.length) return null;
+      let best = null;
+      for (const f of savedFaces) {
+        const ref = new Float32Array(f.descriptor);
+        const distance = faceapi.euclideanDistance(descriptor, ref);
+        if (!best || distance < best.distance) {
+          best = { name: f.name, distance };
+        }
+      }
+      return best;
+    }
+
+    async function initModelsAndCamera() {
+      if (!modelsReady) {
+        liveStatus.textContent = "جاري تحميل نماذج الذكاء الاصطناعي...";
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+        ]);
+        modelsReady = true;
+      }
+      if (!cameraStarted) {
+        liveStatus.textContent = "جاري تشغيل الكاميرا...";
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+          audio: false
+        });
+        video.srcObject = stream;
+        await video.play();
+        cameraStarted = true;
+        requestAnimationFrame(recognitionLoop);
+      }
+    }
+
+    async function recognitionLoop() {
+      if (!kioskScreen.classList.contains("active")) {
+        requestAnimationFrame(recognitionLoop);
         return;
       }
 
-      lastUnlockAt = now;
-      localStorage.setItem("esp_ip", ip);
-      localStorage.setItem("esp_token", token);
+      if (video.readyState >= 2) {
+        canvas.width = video.videoWidth || 640;
+        canvas.height = video.videoHeight || 480;
 
-      const url = `http://${ip}/unlock?token=${encodeURIComponent(token)}`;
-      setStatus("تم التحقق من الوجه والرمش — جاري إرسال الأمر للـ ESP...");
+        const det = await faceapi
+          .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.5 }))
+          .withFaceLandmarks()
+          .withFaceDescriptor();
 
-      try {
-        await fetch(url, { method: "GET", mode: "no-cors", cache: "no-store" });
-        setStatus("تم إرسال نبضة الفتح للـ ESP");
-      } catch (err) {
-        setStatus(`تعذر الوصول للـ ESP: ${err.message}`);
-      }
-    }
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    async function initModel() {
-      if (landmarker) return;
-      setStatus("جاري تحميل نموذج الوجه...");
-      const vision = await FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-      landmarker = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-          delegate: "GPU"
-        },
-        runningMode: "VIDEO",
-        numFaces: 1
-      });
-    }
+        if (det) {
+          latestDetection = det;
+          const box = det.detection.box;
+          const leftEAR = eyeAspectRatio(det.landmarks.getLeftEye());
+          const rightEAR = eyeAspectRatio(det.landmarks.getRightEye());
+          const ear = (leftEAR + rightEAR) / 2;
 
-    async function startCamera() {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
-      });
-      video.srcObject = stream;
-      await video.play();
-      canvas.width = video.videoWidth || 640;
-      canvas.height = video.videoHeight || 480;
-    }
-
-    function loop(ts) {
-      if (!running) return;
-
-      const res = landmarker.detectForVideo(video, ts);
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      if (res.faceLandmarks && res.faceLandmarks.length > 0) {
-        const lm = res.faceLandmarks[0];
-        const ear = (calcEAR(lm, LEFT_EYE) + calcEAR(lm, RIGHT_EYE)) / 2;
-
-        // رسم نقاط بسيطة حول العينين للتحقق البصري
-        ctx.fillStyle = "#22c55e";
-        for (const i of [...LEFT_EYE, ...RIGHT_EYE]) {
-          ctx.beginPath();
-          ctx.arc(lm[i].x * canvas.width, lm[i].y * canvas.height, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        if (ear < EAR_THRESHOLD) {
-          closedFrames++;
-          setStatus(`تم رصد إغلاق العين (EAR: ${ear.toFixed(2)})`);
-        } else {
-          if (closedFrames >= 2) {
-            triggerEspUnlock();
+          if (ear < 0.22) {
+            closedFrames++;
           } else {
-            setStatus(`وجه مكتشف — ارمش للفتح (EAR: ${ear.toFixed(2)})`);
+            if (closedFrames >= 1) blinkVerifiedAt = Date.now();
+            closedFrames = 0;
           }
-          closedFrames = 0;
+
+          const blinkValid = Date.now() - blinkVerifiedAt < 3500;
+          blinkBadge.textContent = blinkValid ? "الرمش: مؤكد" : "الرمش: ارمش للفتح";
+
+          const match = findBestMatch(det.descriptor);
+          const threshold = Number(config?.threshold || 0.52);
+          const isAuthorized = match && match.distance <= threshold;
+
+          ctx.strokeStyle = isAuthorized ? "#22c55e" : "#38bdf8";
+          ctx.lineWidth = 3;
+          ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+          if (isAuthorized) {
+            matchBadge.textContent = `مطابق: ${match.name} (${match.distance.toFixed(2)})`;
+            if (blinkValid) {
+              liveStatus.textContent = `تم التحقق من ${match.name} — جاري الفتح`;
+              await sendUnlockPulse("face");
+            } else {
+              liveStatus.textContent = `مرحباً ${match.name} — ارمش لإرسال النبضة`;
+            }
+          } else {
+            matchBadge.textContent = savedFaces.length ? "وجه غير مسجل" : "بانتظار تسجيل وجه";
+            liveStatus.textContent = "لم يتم العثور على تطابق ضمن القائمة المسموحة";
+          }
+        } else {
+          latestDetection = null;
+          matchBadge.textContent = "لا يوجد وجه";
+          liveStatus.textContent = "وجّه الكاميرا نحو الوجه";
         }
-      } else {
-        closedFrames = 0;
-        setStatus("لا يوجد وجه أمام الكاميرا");
       }
 
-      requestAnimationFrame(loop);
+      requestAnimationFrame(recognitionLoop);
     }
 
-    startBtn.addEventListener("click", async () => {
-      startBtn.disabled = true;
+    function showKiosk() {
+      setupScreen.classList.add("hidden");
+      kioskScreen.classList.add("active");
+      settingsBtn.classList.remove("hidden");
+      updateEspBadge();
+      renderFaces();
+      initModelsAndCamera().catch(err => {
+        liveStatus.textContent = `خطأ في الكاميرا/النماذج: ${err.message}`;
+      });
+    }
+
+    function showSetup() {
+      kioskScreen.classList.remove("active");
+      setupScreen.classList.remove("hidden");
+      document.getElementById("setupIp").value = config?.ip || "";
+      document.getElementById("setupToken").value = config?.token || "";
+      document.getElementById("setupThreshold").value = config?.threshold || 0.52;
+    }
+
+    // أحداث الإعداد الأولي
+    document.getElementById("testEspBtn").addEventListener("click", async () => {
+      const ip = normalizeIp(document.getElementById("setupIp").value);
+      const token = document.getElementById("setupToken").value.trim();
+      const msg = document.getElementById("setupMsg");
+      if (!ip || !token) return (msg.textContent = "أدخل الـ IP والـ Token أولاً");
       try {
-        await initModel();
-        await startCamera();
-        running = true;
-        setStatus("جاهز — وجهك أمام الكاميرا");
-        requestAnimationFrame(loop);
-      } catch (err) {
-        setStatus(`خطأ في التشغيل: ${err.message}`);
-        startBtn.disabled = false;
+        await fetch(`http://${ip}/unlock?token=${encodeURIComponent(token)}`, { mode: "no-cors", cache: "no-store" });
+        msg.textContent = "تم إرسال طلب الاختبار — تحقق من نبضة الريلاي";
+      } catch (e) {
+        msg.textContent = `فشل الاختبار: ${e.message}`;
       }
     });
+
+    document.getElementById("saveSetupBtn").addEventListener("click", () => {
+      const ip = normalizeIp(document.getElementById("setupIp").value);
+      const token = document.getElementById("setupToken").value.trim();
+      const threshold = Number(document.getElementById("setupThreshold").value) || 0.52;
+      const msg = document.getElementById("setupMsg");
+      if (!ip || !token) return (msg.textContent = "مطلوب إدخال IP الـ ESP والـ Token");
+      saveConfig({ ip, token, threshold, locked: true });
+      showKiosk();
+    });
+
+    settingsBtn.addEventListener("click", showSetup);
+
+    fsBtn.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+        else await document.exitFullscreen();
+      } catch {}
+    });
+
+    document.getElementById("manualUnlockBtn").addEventListener("click", () => sendUnlockPulse("manual"));
+
+    document.getElementById("enrollBtn").addEventListener("click", () => {
+      const nameInput = document.getElementById("personName");
+      const name = nameInput.value.trim();
+      if (!name) return alert("اكتب اسم الشخص أولاً");
+      if (!latestDetection?.descriptor) return alert("تأكد من ظهور الوجه بوضوح أمام الكاميرا أولاً");
+      savedFaces.push({
+        name,
+        descriptor: Array.from(latestDetection.descriptor),
+        createdAt: Date.now()
+      });
+      saveFaces();
+      nameInput.value = "";
+      liveStatus.textContent = `تم حفظ وجه "${name}" بنجاح`;
+    });
+
+    facesList.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del]");
+      if (!btn) return;
+      const idx = Number(btn.dataset.del);
+      savedFaces.splice(idx, 1);
+      saveFaces();
+    });
+
+    document.getElementById("clearFacesBtn").addEventListener("click", () => {
+      if (!savedFaces.length) return;
+      if (confirm("حذف جميع الوشوش المسجلة؟")) {
+        savedFaces = [];
+        saveFaces();
+      }
+    });
+
+    // بدء التشغيل التلقائي إذا كان الربط محفوظاً
+    if (config?.locked && config?.ip && config?.token) {
+      showKiosk();
+    } else {
+      showSetup();
+    }
   </script>
 </body>
 </html>
