@@ -1,158 +1,306 @@
-#include <WiFi.h>
-#include <HTTPClient.h>
-#include <WiFiClientSecure.h>
-#include <ArduinoJson.h>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>Face Gate v1.0.2</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; background: #05070a; color: #f3f6fa; font-family: system-ui, -apple-system, sans-serif; overflow: hidden; }
+    video { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    .hud { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; z-index: 5; }
+    .badge { padding: 18px 34px; border-radius: 20px; font-size: clamp(28px, 6vw, 56px); font-weight: 800; letter-spacing: 2px; opacity: 0; transform: scale(0.92); transition: 0.2s ease; backdrop-filter: blur(10px); }
+    .badge.show { opacity: 1; transform: scale(1); }
+    .badge.ok { background: rgba(16, 185, 129, 0.88); color: #fff; }
+    .badge.no { background: rgba(239, 68, 68, 0.88); color: #fff; }
+    .status { position: fixed; top: 14px; left: 14px; font-size: 12px; color: rgba(255,255,255,0.65); background: rgba(0,0,0,0.45); padding: 6px 10px; border-radius: 999px; z-index: 6; }
+    .corner-trigger { position: fixed; right: 0; bottom: 0; width: 84px; height: 84px; z-index: 20; }
+    .modal { position: fixed; inset: 0; background: rgba(5,7,10,0.94); z-index: 30; display: none; flex-direction: column; padding: 20px; overflow: auto; gap: 14px; }
+    .modal.open { display: flex; }
+    .card { background: #11161f; border: 1px solid #222c3d; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    input, button, select { padding: 11px 12px; border-radius: 10px; border: 1px solid #2b374d; background: #0a0e14; color: #fff; font-size: 14px; }
+    button { background: #2563eb; border: none; font-weight: 700; cursor: pointer; }
+    button.danger { background: #dc2626; }
+    button.ghost { background: #1e293b; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .face-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #0a0e14; border-radius: 10px; font-size: 13px; }
+    canvas.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <video id="cam" autoplay playsinline muted></video>
+  <canvas id="work" class="hidden"></canvas>
+  <div class="status" id="status">READY · door_1</div>
+  <div class="hud"><div class="badge" id="badge">THANK YOU</div></div>
+  <div class="corner-trigger" id="corner"></div>
 
-// ===== إعدادات الشبكة والوحدة =====
-const char* WIFI_SSID = "YOUR_24GHZ_WIFI_SSID";
-const char* WIFI_PASS = "YOUR_24GHZ_WIFI_PASSWORD";
+  <div class="modal" id="panel">
+    <div class="row" style="justify-content:space-between;align-items:center;">
+      <strong>لوحة التحكم (2529)</strong>
+      <button class="ghost" id="closePanel">إغلاق</button>
+    </div>
 
-const char* WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbyiJfBfnR1FvdJyXva6HxXYQcL01jMaVTPLLLSDytqxdnb8KOCwSEOUIhlCZAKFY_7A/exec";
+    <div class="card">
+      <label>رابط Google Apps Script (Web App)</label>
+      <input id="apiUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+      <div class="row">
+        <input id="unitId" value="door_1" placeholder="unit_id مثل door_1" style="flex:1" />
+        <input id="cooldownSec" type="number" value="20" style="width:110px" />
+      </div>
+      <button id="saveCfg">حفظ ومزامنة الوجوه</button>
+    </div>
 
-const char* UNIT_ID     = "door_1";   // غيّرها لكل باب: door_1, door_2 ...
-const char* UNIT_SECRET = "";         // اتركه فاضي لو عمود secret في شيت units فاضي
+    <div class="card">
+      <strong>إضافة / تحديث وجه</strong>
+      <input id="faceName" placeholder="اسم الشخص" />
+      <input id="allowedUnits" value="door_1" placeholder="الصلاحيات مثل door_1,door_2" />
+      <div class="row">
+        <button id="snapFace" style="flex:1">تصوير من الكاميرا</button>
+        <label class="ghost" style="padding:11px 14px;border-radius:10px;cursor:pointer;">
+          رفع صورة
+          <input type="file" id="uploadFace" accept="image/*" hidden />
+        </label>
+      </div>
+    </div>
 
-// ===== دبابيس الريليه والبازر (عدّلها حسب توصيلتك الحالية) =====
-const int  RELAY_PIN      = 26;
-const int  BUZZER_PIN     = 27;
-const bool RELAY_ACTIVE_HIGH = true; // اجعلها false لو الريليه بيشتغل بـ LOW
+    <div class="card">
+      <strong>الوجوه المسجلة على الوحدة</strong>
+      <div id="facesList"></div>
+    </div>
+  </div>
 
-// ===== توقيتات ومنع التكرار =====
-const unsigned long POLL_INTERVAL_MS   = 1800; // كل 1.8 ثانية
-const unsigned long RELAY_PULSE_MS     = 1200; // مدة نبضة فتح الباب
-const unsigned long LOCAL_COOLDOWN_MS  = 7000; // منع فتح متكرر لنفس البوردة
+  <script>
+    const VERSION = 'v1.0.2';
+    const PIN = '2529';
+    const DEFAULT_API = 'https://script.google.com/macros/s/AKfycbyiJfBfnR1FvdJyXva6HxXYQcL01jMaVTPLLLSDytqxdnb8KOCwSEOUIhlCZAKFY_7A/exec';
+    const cfg = {
+      apiUrl: localStorage.getItem('fg_api') || DEFAULT_API,
+      unitId: localStorage.getItem('fg_unit') || 'door_1',
+      cooldownSec: Number(localStorage.getItem('fg_cd') || 20)
+    };
 
-unsigned long lastPollAt      = 0;
-unsigned long lastUnlockAt    = 0;
-String        lastHandledCmd  = "";
+    let faces = [];
+    let lastUnlockAt = 0;
+    let lastFaceId = '';
+    let streak = 0;
+    let prevFrame = null;
+    let motionFrames = 0;
+    let busy = false;
 
-void setRelay(bool on) {
-  if (RELAY_ACTIVE_HIGH) {
-    digitalWrite(RELAY_PIN, on ? HIGH : LOW);
-  } else {
-    digitalWrite(RELAY_PIN, on ? LOW : HIGH);
-  }
-}
+    const video = document.getElementById('cam');
+    const canvas = document.getElementById('work');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const badge = document.getElementById('badge');
+    const statusEl = document.getElementById('status');
+    const panel = document.getElementById('panel');
 
-void beepPulse(int times, int ms) {
-  for (int i = 0; i < times; i++) {
-    digitalWrite(BUZZER_PIN, HIGH);
-    delay(ms);
-    digitalWrite(BUZZER_PIN, LOW);
-    if (i + 1 < times) delay(90);
-  }
-}
+    function beep(ok) {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const o = ac.createOscillator();
+        const g = ac.createGain();
+        o.type = 'sine';
+        o.frequency.value = ok ? 880 : 240;
+        g.gain.value = 0.08;
+        o.connect(g); g.connect(ac.destination);
+        o.start(); setTimeout(() => { o.stop(); ac.close(); }, ok ? 180 : 320);
+      } catch (_) {}
+    }
 
-// دالة موحدة لفتح الباب (تقدر تناديها من بصمة الصباع أو من السحابة)
-void triggerUnlock(const char* source) {
-  unsigned long now = millis();
-  if (now - lastUnlockAt < LOCAL_COOLDOWN_MS) {
-    Serial.printf("[SKIP] Cooldown active (%s)\n", source);
-    return;
-  }
-  lastUnlockAt = now;
+    function showResult(ok, text) {
+      badge.textContent = text;
+      badge.className = 'badge show ' + (ok ? 'ok' : 'no');
+      beep(ok);
+      setTimeout(() => badge.classList.remove('show'), 1800);
+    }
 
-  Serial.printf("[UNLOCK] Source: %s\n", source);
-  setRelay(true);
-  beepPulse(1, 140);
-  delay(RELAY_PULSE_MS);
-  setRelay(false);
-}
+    function extractEmbeddingFromImg(source) {
+      canvas.width = 32; canvas.height = 32;
+      ctx.drawImage(source, 0, 0, 32, 32);
+      const data = ctx.getImageData(0, 0, 32, 32).data;
+      const vec = [];
+      for (let by = 0; by < 4; by++) {
+        for (let bx = 0; bx < 4; bx++) {
+          let sum = 0, cnt = 0;
+          for (let y = by * 8; y < (by + 1) * 8; y++) {
+            for (let x = bx * 8; x < (bx + 1) * 8; x++) {
+              const i = (y * 32 + x) * 4;
+              sum += (data[i] * 0.3 + data[i+1] * 0.59 + data[i+2] * 0.11) / 255;
+              cnt++;
+            }
+          }
+          const avg = sum / cnt;
+          vec.push(avg, avg * avg, Math.sin(avg * Math.PI), Math.cos(avg * Math.PI));
+        }
+      }
+      const norm = Math.hypot(...vec) || 1;
+      return vec.map(v => Number((v / norm).toFixed(5)));
+    }
 
-String httpGetFollowRedirects(const String& url) {
-  WiFiClientSecure client;
-  client.setInsecure(); // لتجنب مشاكل شهادات SSL على ESP32
+    function cosineSim(a, b) {
+      if (!a || !b || a.length !== b.length) return 0;
+      let dot = 0;
+      for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+      return dot;
+    }
 
-  HTTPClient http;
-  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
-  http.setTimeout(8000);
+    async function syncFaces() {
+      if (!cfg.apiUrl) return;
+      try {
+        const res = await fetch(`${cfg.apiUrl}?action=list_faces&unit_id=${encodeURIComponent(cfg.unitId)}&v=${Date.now()}`);
+        const data = await res.json();
+        if (data.ok) {
+          faces = data.faces || [];
+          renderFaces();
+          statusEl.textContent = `${VERSION} · ${cfg.unitId} · ${faces.length} faces`;
+        }
+      } catch (_) {
+        statusEl.textContent = `${VERSION} · OFFLINE · ${cfg.unitId}`;
+      }
+    }
 
-  if (!http.begin(client, url)) {
-    return "";
-  }
-  int code = http.GET();
-  String payload = "";
-  if (code > 0 && code < 400) {
-    payload = http.getString();
-  } else {
-    Serial.printf("[HTTP] GET error: %d\n", code);
-  }
-  http.end();
-  return payload;
-}
+    function renderFaces() {
+      const wrap = document.getElementById('facesList');
+      wrap.innerHTML = faces.map(f => `
+        <div class="face-item">
+          <span>${f.name} (${(f.allowed_units || []).join(',')})</span>
+          <button class="danger" onclick="deleteFace('${f.face_id}')">حذف</button>
+        </div>
+      `).join('') || '<div style="opacity:.6">لا يوجد وجوه</div>';
+    }
 
-void ackCommand(const String& cmdId) {
-  String url = String(WEB_APP_URL) +
-               "?action=ack" +
-               "&unit_id=" + UNIT_ID +
-               "&secret=" + UNIT_SECRET +
-               "&cmd_id=" + cmdId;
-  String resp = httpGetFollowRedirects(url);
-  Serial.printf("[ACK] %s -> %s\n", cmdId.c_str(), resp.c_str());
-}
+    window.deleteFace = async function(faceId) {
+      if (!cfg.apiUrl) return;
+      await fetch(cfg.apiUrl, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete_face', face_id: faceId })
+      });
+      await syncFaces();
+    };
 
-void pollCloudCommands() {
-  if (WiFi.status() != WL_CONNECTED) return;
+    async function saveFaceEmbedding(emb) {
+      const name = (document.getElementById('faceName').value || 'User').trim();
+      const allowed = (document.getElementById('allowedUnits').value || cfg.unitId).trim();
+      if (!cfg.apiUrl) return alert('ضع رابط Apps Script أولاً');
+      await fetch(cfg.apiUrl, {
+        method: 'POST',
+        body: JSON.stringify({
+          action: 'save_face',
+          face_id: 'F_' + Date.now(),
+          name,
+          allowed_units: allowed,
+          embedding: emb
+        })
+      });
+      await syncFaces();
+      alert('تم الحفظ');
+    }
 
-  String url = String(WEB_APP_URL) +
-               "?action=poll" +
-               "&unit_id=" + UNIT_ID +
-               "&secret=" + UNIT_SECRET;
+    let holdTimer = null;
+    const corner = document.getElementById('corner');
+    const startHold = () => { holdTimer = setTimeout(() => {
+      const pin = prompt('PIN');
+      if (pin === PIN) {
+        document.getElementById('apiUrl').value = cfg.apiUrl;
+        document.getElementById('unitId').value = cfg.unitId;
+        document.getElementById('cooldownSec').value = cfg.cooldownSec;
+        panel.classList.add('open');
+      }
+    }, 900); };
+    const cancelHold = () => clearTimeout(holdTimer);
+    corner.addEventListener('pointerdown', startHold);
+    corner.addEventListener('pointerup', cancelHold);
+    corner.addEventListener('pointerleave', cancelHold);
 
-  String payload = httpGetFollowRedirects(url);
-  if (payload.length() == 0) return;
+    document.getElementById('closePanel').onclick = () => panel.classList.remove('open');
+    document.getElementById('saveCfg').onclick = async () => {
+      cfg.apiUrl = document.getElementById('apiUrl').value.trim();
+      cfg.unitId = document.getElementById('unitId').value.trim() || 'door_1';
+      cfg.cooldownSec = Number(document.getElementById('cooldownSec').value || 20);
+      localStorage.setItem('fg_api', cfg.apiUrl);
+      localStorage.setItem('fg_unit', cfg.unitId);
+      localStorage.setItem('fg_cd', cfg.cooldownSec);
+      await syncFaces();
+    };
 
-  StaticJsonDocument<512> doc;
-  DeserializationError err = deserializeJson(doc, payload);
-  if (err) {
-    Serial.printf("[JSON] Parse error: %s\n", err.c_str());
-    return;
-  }
+    document.getElementById('snapFace').onclick = () => saveFaceEmbedding(extractEmbeddingFromImg(video));
+    document.getElementById('uploadFace').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => saveFaceEmbedding(extractEmbeddingFromImg(img));
+      img.src = URL.createObjectURL(file);
+    };
 
-  bool ok = doc["ok"] | false;
-  bool hasCmd = doc["has_cmd"] | false;
-  if (!ok || !hasCmd) return;
+    async function startCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      video.srcObject = stream;
+      await syncFaces();
+      setInterval(syncFaces, 30000);
+      setInterval(tickRecognition, 650);
+    }
 
-  String cmdId = String((const char*)(doc["cmd_id"] | ""));
-  if (cmdId.length() == 0 || cmdId == lastHandledCmd) return;
+    async function tickRecognition() {
+      if (busy || panel.classList.contains('open') || !faces.length || video.readyState < 2) return;
+      canvas.width = 32; canvas.height = 32;
+      ctx.drawImage(video, 0, 0, 32, 32);
+      const frame = ctx.getImageData(0, 0, 32, 32).data;
 
-  lastHandledCmd = cmdId;
-  triggerUnlock("face_cloud");
-  ackCommand(cmdId);
-}
+      if (prevFrame) {
+        let diff = 0;
+        for (let i = 0; i < frame.length; i += 16) diff += Math.abs(frame[i] - prevFrame[i]);
+        const avgDiff = diff / (frame.length / 16);
+        if (avgDiff > 4 && avgDiff < 55) motionFrames = Math.min(5, motionFrames + 1);
+      }
+      prevFrame = new Uint8ClampedArray(frame);
 
-void setup() {
-  Serial.begin(115200);
-  pinMode(RELAY_PIN, OUTPUT);
-  pinMode(BUZZER_PIN, OUTPUT);
-  setRelay(false);
-  digitalWrite(BUZZER_PIN, LOW);
+      const emb = extractEmbeddingFromImg(video);
+      let best = { score: 0, face: null };
+      for (const f of faces) {
+        const s = cosineSim(emb, f.embedding);
+        if (s > best.score) best = { score: s, face: f };
+      }
 
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASS);
-  Serial.print("Connecting WiFi");
-  unsigned long start = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
-    delay(400);
-    Serial.print(".");
-  }
-  Serial.println();
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.print("WiFi IP: ");
-    Serial.println(WiFi.localIP());
-  } else {
-    Serial.println("WiFi failed - fingerprint still works offline");
-  }
-}
+      if (best.face && best.score > 0.965 && motionFrames >= 2) {
+        streak++;
+      } else {
+        streak = 0;
+      }
 
-void loop() {
-  // 1) حافظ على كود بصمة الصباع هنا واستدعِ triggerUnlock("fingerprint") عند نجاحها
+      if (streak >= 2) {
+        streak = 0;
+        motionFrames = 0;
+        const now = Date.now();
+        if (best.face.face_id === lastFaceId && (now - lastUnlockAt) < cfg.cooldownSec * 1000) {
+          showResult(true, 'THANK YOU');
+          return;
+        }
+        busy = true;
+        try {
+          const r = await fetch(cfg.apiUrl, {
+            method: 'POST',
+            body: JSON.stringify({ action: 'create_cmd', unit_id: cfg.unitId, face_id: best.face.face_id })
+          });
+          const out = await r.json();
+          if (out.ok) {
+            lastUnlockAt = now;
+            lastFaceId = best.face.face_id;
+            showResult(true, 'THANK YOU');
+          } else {
+            showResult(false, 'WRONG FACE');
+          }
+        } catch (_) {
+          showResult(false, 'WRONG FACE');
+        } finally {
+          busy = false;
+        }
+      }
+    }
 
-  // 2) سحب أوامر الفتح من السحابة بدون تعطيل البصمة
-  unsigned long now = millis();
-  if (now - lastPollAt >= POLL_INTERVAL_MS) {
-    lastPollAt = now;
-    pollCloudCommands();
-  }
-}
+    startCamera();
+  </script>
+</body>
+</html>
