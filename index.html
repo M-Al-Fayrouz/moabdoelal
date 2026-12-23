@@ -1,538 +1,158 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Mohamed Zedan — Access v4</title>
-  <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
-    html, body {
-      margin: 0; padding: 0; width: 100%; height: 100%;
-      background: #000; color: #fff; overflow: hidden;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-    }
-    video {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      object-fit: cover; transform: scaleX(-1);
-    }
-    .shutter {
-      position: fixed; inset: 0; z-index: 2; pointer-events: none;
-      background: #000; opacity: 0; transition: opacity 0.35s ease;
-    }
-    .shutter.closed { opacity: 1; }
-    .frame-wrap {
-      position: fixed; inset: 0; z-index: 3; pointer-events: none;
-      display: grid; place-items: center;
-    }
-    .frame {
-      width: min(62vw, 320px); aspect-ratio: 3 / 4;
-      border-radius: 46% / 40%;
-      border: 2px solid rgba(255,255,255,0.28);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease;
-    }
-    .frame.ok { border-color: #22c55e; box-shadow: 0 0 36px rgba(34,197,94,0.45); }
-    .frame.fail { border-color: #ef4444; box-shadow: 0 0 32px rgba(239,68,68,0.4); }
-    .banner {
-      position: fixed; bottom: 58px; left: 50%; transform: translateX(-50%);
-      z-index: 4; pointer-events: none;
-      padding: 10px 24px; border-radius: 999px;
-      background: rgba(0,0,0,0.72); backdrop-filter: blur(10px);
-      font-size: 17px; font-weight: 800; letter-spacing: 1.5px;
-      opacity: 0; transition: opacity 0.2s ease; white-space: nowrap;
-    }
-    .banner.show { opacity: 1; }
-    .sig {
-      position: fixed; bottom: 14px; left: 16px; z-index: 4; pointer-events: none;
-      font-size: 11px; letter-spacing: 0.7px; color: rgba(255,255,255,0.55);
-    }
-    .mode-tag {
-      position: fixed; bottom: 14px; right: 16px; z-index: 4; pointer-events: none;
-      font-size: 10px; letter-spacing: 0.6px; color: rgba(255,255,255,0.4);
-    }
-    .lock-zone { position: fixed; top: 0; right: 0; width: 88px; height: 88px; z-index: 5; }
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <WiFiClientSecure.h>
+#include <ArduinoJson.h>
 
-    .modal {
-      position: fixed; inset: 0; z-index: 20; display: none; place-items: center;
-      background: rgba(4,7,14,0.94); backdrop-filter: blur(16px); padding: 20px; overflow: auto;
-    }
-    .modal.open { display: grid; }
-    .card {
-      width: 100%; max-width: 460px; background: #0f1624;
-      border: 1px solid rgba(255,255,255,0.14); border-radius: 22px;
-      padding: 20px; display: flex; flex-direction: column; gap: 10px;
-    }
-    .card h3 { margin: 0; font-size: 18px; }
-    .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-    .choice {
-      padding: 12px 8px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.16);
-      background: #090e18; color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
-    }
-    .choice.active { border-color: #22c55e; background: rgba(34,197,94,0.18); }
-    input {
-      width: 100%; padding: 10px 12px; border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.16); background: #090e18; color: #fff; font-size: 14px;
-    }
-    .btn {
-      padding: 10px 12px; border-radius: 12px; border: none; font-weight: 700;
-      background: #22c55e; color: #041108; cursor: pointer;
-    }
-    .btn.dark { background: #1e293b; color: #e2e8f0; }
-    .row { display: flex; gap: 8px; align-items: center; }
-    .preview-box {
-      position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 14px;
-      overflow: hidden; background: #05080f; border: 1px solid rgba(255,255,255,0.12);
-    }
-    .preview-box video { position: static; width: 100%; height: 100%; }
-    .faces { display: flex; flex-direction: column; gap: 6px; max-height: 155px; overflow: auto; }
-    .face-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 7px 10px; border-radius: 10px; background: #090e18; font-size: 13px;
-    }
-    .face-thumb {
-      width: 38px; height: 38px; border-radius: 8px; object-fit: cover; border: 1px solid rgba(255,255,255,0.15);
-    }
-    .del { background: none; border: none; color: #f87171; font-weight: 700; cursor: pointer; font-size: 16px; }
-    .msg { font-size: 12px; color: #93c5fd; min-height: 16px; }
-    .err { color: #fca5a5; font-size: 12px; min-height: 16px; }
-  </style>
-</head>
-<body>
-  <video id="video" playsinline muted></video>
-  <div id="shutter" class="shutter closed"></div>
-  <div class="frame-wrap"><div id="frame" class="frame"></div></div>
-  <div id="banner" class="banner"></div>
-  <div class="sig">Mohamed Zedan</div>
-  <div id="modeTag" class="mode-tag"></div>
-  <div id="lockZone" class="lock-zone"></div>
+// ===== إعدادات الشبكة والوحدة =====
+const char* WIFI_SSID = "YOUR_24GHZ_WIFI_SSID";
+const char* WIFI_PASS = "YOUR_24GHZ_WIFI_PASSWORD";
 
-  <!-- 1) Boot Setup -->
-  <div id="bootModal" class="modal">
-    <div class="card">
-      <h3>Select Mode (v4)</h3>
-      <div class="choice-grid">
-        <button id="pickPhone" class="choice active" type="button">Phone</button>
-        <button id="pickIpad" class="choice" type="button">iPad</button>
-        <button id="pickPanel" class="choice" type="button">Control Panel</button>
-      </div>
-      <input id="bootIp" placeholder="ESP IP (e.g. 192.168.1.50)" />
-      <input id="bootToken" type="password" placeholder="ESP Token" />
-      <input id="bootKey" type="password" placeholder="Sheet SECRET_KEY" />
-      <div id="bootErr" class="err"></div>
-      <button id="bootSave" class="btn" type="button">Continue</button>
-    </div>
-  </div>
+const char* WEB_APP_URL =
+  "https://script.google.com/macros/s/AKfycbyiJfBfnR1FvdJyXva6HxXYQcL01jMaVTPLLLSDytqxdnb8KOCwSEOUIhlCZAKFY_7A/exec";
 
-  <!-- 2) PIN Lock -->
-  <div id="pinModal" class="modal">
-    <div class="card">
-      <h3>Control Panel PIN</h3>
-      <input id="pinInput" type="password" inputmode="numeric" placeholder="Enter PIN" />
-      <div id="pinErr" class="err"></div>
-      <div class="row">
-        <button id="pinEnter" class="btn" type="button" style="flex:1">Open Panel</button>
-        <button id="pinCamera" class="btn dark" type="button">Camera</button>
-      </div>
-    </div>
-  </div>
+const char* UNIT_ID     = "door_1";   // غيّرها لكل باب: door_1, door_2 ...
+const char* UNIT_SECRET = "";         // اتركه فاضي لو عمود secret في شيت units فاضي
 
-  <!-- 3) Control Panel: Camera Capture + Photo Upload + Sync -->
-  <div id="panelModal" class="modal">
-    <div class="card">
-      <h3>Control Panel (v4)</h3>
-      <div class="preview-box"><video id="panelVideo" playsinline muted></video></div>
-      <div class="row">
-        <input id="faceName" placeholder="Person Name" />
-        <button id="snapFaceBtn" class="btn" type="button">Snap Face</button>
-        <label class="btn dark" style="cursor:pointer; margin:0;">
-          Upload
-          <input id="uploadFaceInput" type="file" accept="image/*" style="display:none;" />
-        </label>
-      </div>
-      <div id="panelMsg" class="msg"></div>
-      <div id="facesList" class="faces"></div>
-      <div class="row">
-        <input id="panelIp" placeholder="ESP IP" />
-        <input id="panelToken" type="password" placeholder="ESP Token" />
-      </div>
-      <div class="row">
-        <input id="panelKey" type="password" placeholder="Sheet SECRET_KEY" />
-        <button id="updateEspBtn" class="btn dark" type="button">Save</button>
-        <button id="syncBtn" class="btn dark" type="button">Sync</button>
-      </div>
-      <div class="row">
-        <button id="forceReloadBtn" class="btn dark" type="button">Reset Cache</button>
-        <button id="goCamBtn" class="btn" type="button" style="flex:1">Start Camera</button>
-      </div>
-    </div>
-  </div>
+// ===== دبابيس الريليه والبازر (عدّلها حسب توصيلتك الحالية) =====
+const int  RELAY_PIN      = 26;
+const int  BUZZER_PIN     = 27;
+const bool RELAY_ACTIVE_HIGH = true; // اجعلها false لو الريليه بيشتغل بـ LOW
 
-  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
-  <script type="module">
-    const SHEET_URL = "https://script.google.com/macros/s/AKfycbyiJfBfnR1FvdJyXva6HxXYQcL01jMaVTPLLLSDytqxdnb8KOCwSEOUIhlCZAKFY_7A/exec";
-    const CFG_KEY = "mz_access_cfg_v4";
-    const FACES_KEY = "mz_access_faces_v4";
-    const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
-    const FIXED_PIN = "2529";
-    const MATCH_THRESHOLD = 0.46; // أصرم من السابق لتقليل تطابق الوجوه الغريبة
+// ===== توقيتات ومنع التكرار =====
+const unsigned long POLL_INTERVAL_MS   = 1800; // كل 1.8 ثانية
+const unsigned long RELAY_PULSE_MS     = 1200; // مدة نبضة فتح الباب
+const unsigned long LOCAL_COOLDOWN_MS  = 7000; // منع فتح متكرر لنفس البوردة
 
-    const video = document.getElementById("video");
-    const panelVideo = document.getElementById("panelVideo");
-    const shutter = document.getElementById("shutter");
-    const frame = document.getElementById("frame");
-    const banner = document.getElementById("banner");
-    const modeTag = document.getElementById("modeTag");
+unsigned long lastPollAt      = 0;
+unsigned long lastUnlockAt    = 0;
+String        lastHandledCmd  = "";
 
-    const bootModal = document.getElementById("bootModal");
-    const pinModal = document.getElementById("pinModal");
-    const panelModal = document.getElementById("panelModal");
+void setRelay(bool on) {
+  if (RELAY_ACTIVE_HIGH) {
+    digitalWrite(RELAY_PIN, on ? HIGH : LOW);
+  } else {
+    digitalWrite(RELAY_PIN, on ? LOW : HIGH);
+  }
+}
 
-    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
-    let faces = JSON.parse(localStorage.getItem(FACES_KEY) || "[]");
-    let pickedMode = "Phone";
-    let panelUnlocked = false;
+void beepPulse(int times, int ms) {
+  for (int i = 0; i < times; i++) {
+    digitalWrite(BUZZER_PIN, HIGH);
+    delay(ms);
+    digitalWrite(BUZZER_PIN, LOW);
+    if (i + 1 < times) delay(90);
+  }
+}
 
-    let modelsLoaded = false;
-    let streamRef = null;
-    let blinkAt = 0;
-    let earBaseline = null;
-    let lastUnlockAt = 0;
-    let lastWrongAt = 0;
-    let lastInferAt = 0;
-    let bannerTimer = null;
+// دالة موحدة لفتح الباب (تقدر تناديها من بصمة الصباع أو من السحابة)
+void triggerUnlock(const char* source) {
+  unsigned long now = millis();
+  if (now - lastUnlockAt < LOCAL_COOLDOWN_MS) {
+    Serial.printf("[SKIP] Cooldown active (%s)\n", source);
+    return;
+  }
+  lastUnlockAt = now;
 
-    const normIp = s => (s || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  Serial.printf("[UNLOCK] Source: %s\n", source);
+  setRelay(true);
+  beepPulse(1, 140);
+  delay(RELAY_PULSE_MS);
+  setRelay(false);
+}
 
-    function saveLocalFaces() {
-      localStorage.setItem(FACES_KEY, JSON.stringify(faces));
-      renderFaces();
-    }
+String httpGetFollowRedirects(const String& url) {
+  WiFiClientSecure client;
+  client.setInsecure(); // لتجنب مشاكل شهادات SSL على ESP32
 
-    function showBanner(text, mode) {
-      banner.textContent = text;
-      banner.classList.add("show");
-      frame.classList.remove("ok", "fail");
-      if (mode) frame.classList.add(mode);
-      clearTimeout(bannerTimer);
-      bannerTimer = setTimeout(() => {
-        banner.classList.remove("show");
-        frame.classList.remove("ok", "fail");
-      }, 1700);
-    }
+  HTTPClient http;
+  http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+  http.setTimeout(8000);
 
-    async function sheetRequest(payload) {
-      if (!cfg?.sheetKey) return { ok: false, error: "Missing key" };
-      const res = await fetch(SHEET_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ key: cfg.sheetKey, ...payload })
-      });
-      return await res.json();
-    }
+  if (!http.begin(client, url)) {
+    return "";
+  }
+  int code = http.GET();
+  String payload = "";
+  if (code > 0 && code < 400) {
+    payload = http.getString();
+  } else {
+    Serial.printf("[HTTP] GET error: %d\n", code);
+  }
+  http.end();
+  return payload;
+}
 
-    async function pullFromSheet() {
-      if (!cfg?.sheetKey) return false;
-      const url = `${SHEET_URL}?action=pull&key=${encodeURIComponent(cfg.sheetKey)}&t=${Date.now()}`;
-      const res = await fetch(url, { cache: "no-store" });
-      const data = await res.json();
-      if (!data?.ok) return false;
-      if (Array.isArray(data.faces)) {
-        faces = data.faces.filter(f => f && f.name && Array.isArray(f.descriptor) && f.descriptor.length === 128);
-        saveLocalFaces();
-      }
-      if (data.config && (data.config.ip || data.config.token)) {
-        cfg = { ...cfg, ip: data.config.ip || cfg.ip, token: data.config.token || cfg.token };
-        localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      }
-      return true;
-    }
+void ackCommand(const String& cmdId) {
+  String url = String(WEB_APP_URL) +
+               "?action=ack" +
+               "&unit_id=" + UNIT_ID +
+               "&secret=" + UNIT_SECRET +
+               "&cmd_id=" + cmdId;
+  String resp = httpGetFollowRedirects(url);
+  Serial.printf("[ACK] %s -> %s\n", cmdId.c_str(), resp.c_str());
+}
 
-    function ear(pts) {
-      const d = (a, b) => Math.hypot(pts[a].x - pts[b].x, pts[a].y - pts[b].y);
-      const h = d(0, 3);
-      return h ? (d(1, 5) + d(2, 4)) / (2 * h) : 1;
-    }
+void pollCloudCommands() {
+  if (WiFi.status() != WL_CONNECTED) return;
 
-    function makeThumbnailFromSource(sourceEl, box) {
-      const c = document.createElement("canvas");
-      c.width = 96; c.height = 96;
-      const g = c.getContext("2d");
-      const pad = 24;
-      const sx = Math.max(0, box.x - pad);
-      const sy = Math.max(0, box.y - pad);
-      const sw = Math.max(40, box.width + pad * 2);
-      const sh = Math.max(40, box.height + pad * 2);
-      g.drawImage(sourceEl, sx, sy, sw, sh, 0, 0, 96, 96);
-      return c.toDataURL("image/jpeg", 0.65);
-    }
+  String url = String(WEB_APP_URL) +
+               "?action=poll" +
+               "&unit_id=" + UNIT_ID +
+               "&secret=" + UNIT_SECRET;
 
-    function renderFaces() {
-      const list = document.getElementById("facesList");
-      list.innerHTML = faces.length
-        ? faces.map((f, i) => `
-          <div class="face-item">
-            <div class="row">
-              ${f.thumb ? `<img class="face-thumb" src="${f.thumb}" alt="" />` : ""}
-              <span>${f.name}</span>
-            </div>
-            <button class="del" data-i="${i}">×</button>
-          </div>
-        `).join("")
-        : `<div class="msg">No faces enrolled yet.</div>`;
-    }
+  String payload = httpGetFollowRedirects(url);
+  if (payload.length() == 0) return;
 
-    async function ensureModelsAndCamera() {
-      if (navigator.storage?.persist) {
-        try { await navigator.storage.persist(); } catch {}
-      }
-      if (!modelsLoaded) {
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
-          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
-        ]);
-        modelsLoaded = true;
-      }
-      if (!streamRef) {
-        streamRef = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
-          audio: false
-        });
-      }
-      video.srcObject = streamRef;
-      panelVideo.srcObject = streamRef;
-      await video.play();
-      await panelVideo.play().catch(() => {});
-    }
+  StaticJsonDocument<512> doc;
+  DeserializationError err = deserializeJson(doc, payload);
+  if (err) {
+    Serial.printf("[JSON] Parse error: %s\n", err.c_str());
+    return;
+  }
 
-    function bestMatch(descriptor) {
-      let best = null;
-      for (const f of faces) {
-        const ref = new Float32Array(f.descriptor);
-        const d = faceapi.euclideanDistance(descriptor, ref);
-        if (!best || d < best.distance) best = { name: f.name, distance: d };
-      }
-      return best;
-    }
+  bool ok = doc["ok"] | false;
+  bool hasCmd = doc["has_cmd"] | false;
+  if (!ok || !hasCmd) return;
 
-    async function sendUnlock() {
-      if (!cfg?.ip || !cfg?.token) return;
-      const now = Date.now();
-      if (now - lastUnlockAt < 4000) return;
-      lastUnlockAt = now;
-      showBanner("THANK YOU", "ok");
-      try {
-        await fetch(`http://${cfg.ip}/unlock?token=${encodeURIComponent(cfg.token)}`, { mode: "no-cors", cache: "no-store" });
-      } catch {}
-    }
+  String cmdId = String((const char*)(doc["cmd_id"] | ""));
+  if (cmdId.length() == 0 || cmdId == lastHandledCmd) return;
 
-    async function loop(ts) {
-      if (!panelModal.classList.contains("open") && ts - lastInferAt >= 260 && video.readyState >= 2 && modelsLoaded) {
-        lastInferAt = ts;
-        const det = await faceapi
-          .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.55 }))
-          .withFaceLandmarks()
-          .withFaceDescriptor();
+  lastHandledCmd = cmdId;
+  triggerUnlock("face_cloud");
+  ackCommand(cmdId);
+}
 
-        if (det) {
-          const left = ear(det.landmarks.getLeftEye());
-          const right = ear(det.landmarks.getRightEye());
-          const e = (left + right) / 2;
-          earBaseline = earBaseline === null ? e : earBaseline * 0.85 + e * 0.15;
-          if (e < earBaseline * 0.72) blinkAt = Date.now();
+void setup() {
+  Serial.begin(115200);
+  pinMode(RELAY_PIN, OUTPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+  setRelay(false);
+  digitalWrite(BUZZER_PIN, LOW);
 
-          const match = faces.length ? bestMatch(det.descriptor) : null;
-          if (match && match.distance <= MATCH_THRESHOLD) {
-            if (Date.now() - blinkAt < 4000) sendUnlock();
-          } else if (Date.now() - lastWrongAt > 3200) {
-            lastWrongAt = Date.now();
-            showBanner("WRONG FACE", "fail");
-          }
-        }
-      }
-      requestAnimationFrame(loop);
-    }
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  Serial.print("Connecting WiFi");
+  unsigned long start = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - start < 20000) {
+    delay(400);
+    Serial.print(".");
+  }
+  Serial.println();
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.print("WiFi IP: ");
+    Serial.println(WiFi.localIP());
+  } else {
+    Serial.println("WiFi failed - fingerprint still works offline");
+  }
+}
 
-    async function openCameraMode() {
-      bootModal.classList.remove("open");
-      pinModal.classList.remove("open");
-      panelModal.classList.remove("open");
-      modeTag.textContent = cfg.mode;
-      await ensureModelsAndCamera();
-      pullFromSheet().catch(() => {});
-      shutter.classList.remove("closed");
-      requestAnimationFrame(loop);
-    }
+void loop() {
+  // 1) حافظ على كود بصمة الصباع هنا واستدعِ triggerUnlock("fingerprint") عند نجاحها
 
-    async function openPanelMode() {
-      bootModal.classList.remove("open");
-      pinModal.classList.remove("open");
-      document.getElementById("panelIp").value = cfg?.ip || "";
-      document.getElementById("panelToken").value = cfg?.token || "";
-      document.getElementById("panelKey").value = cfg?.sheetKey || "";
-      document.getElementById("panelMsg").textContent = "Loading models...";
-      renderFaces();
-      panelModal.classList.add("open");
-      await ensureModelsAndCamera();
-      await pullFromSheet().catch(() => {});
-      document.getElementById("panelMsg").textContent = "Ready to snap or upload photo.";
-    }
-
-    async function enrollFromElement(sourceEl, name) {
-      const msg = document.getElementById("panelMsg");
-      msg.textContent = "Analyzing face...";
-      const det = await faceapi
-        .detectSingleFace(sourceEl, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.5 }))
-        .withFaceLandmarks()
-        .withFaceDescriptor();
-      if (!det) {
-        msg.textContent = "No clear face detected. Try again.";
-        return;
-      }
-      const entry = {
-        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-        name,
-        descriptor: Array.from(det.descriptor),
-        thumb: makeThumbnailFromSource(sourceEl, det.detection.box)
-      };
-      faces.push(entry);
-      saveLocalFaces();
-      msg.textContent = `Saved ${name} (syncing...)`;
-      try {
-        const r = await sheetRequest({
-          action: "add_face",
-          face: { id: entry.id, name: entry.name, sig: entry.descriptor }
-        });
-        msg.textContent = r?.ok ? `Saved & synced: ${name}` : "Saved locally (check Sheet)";
-      } catch {
-        msg.textContent = "Saved locally (offline)";
-      }
-    }
-
-    const pickPhone = document.getElementById("pickPhone");
-    const pickIpad = document.getElementById("pickIpad");
-    const pickPanel = document.getElementById("pickPanel");
-    function selectMode(m) {
-      pickedMode = m;
-      pickPhone.classList.toggle("active", m === "Phone");
-      pickIpad.classList.toggle("active", m === "iPad");
-      pickPanel.classList.toggle("active", m === "Control Panel");
-    }
-    pickPhone.onclick = () => selectMode("Phone");
-    pickIpad.onclick = () => selectMode("iPad");
-    pickPanel.onclick = () => selectMode("Control Panel");
-
-    document.getElementById("bootSave").onclick = () => {
-      const ip = normIp(document.getElementById("bootIp").value);
-      const token = document.getElementById("bootToken").value.trim();
-      const sheetKey = document.getElementById("bootKey").value.trim();
-      const err = document.getElementById("bootErr");
-      if (!ip || !token || !sheetKey) { err.textContent = "PLEASE TRY AGAIN"; return; }
-      cfg = { mode: pickedMode, ip, token, sheetKey };
-      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      sheetRequest({ action: "save_config", config: { mode: pickedMode, ip, token } }).catch(() => {});
-      if (pickedMode === "Control Panel") {
-        document.getElementById("pinInput").value = "";
-        document.getElementById("pinErr").textContent = "";
-        pinModal.classList.add("open");
-      } else {
-        openCameraMode();
-      }
-    };
-
-    let pressTimer = null;
-    const lockZone = document.getElementById("lockZone");
-    lockZone.addEventListener("pointerdown", () => {
-      pressTimer = setTimeout(() => {
-        if (panelUnlocked) { openPanelMode(); return; }
-        document.getElementById("pinInput").value = "";
-        document.getElementById("pinErr").textContent = "";
-        pinModal.classList.add("open");
-      }, 900);
-    });
-    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => lockZone.addEventListener(ev, () => clearTimeout(pressTimer)));
-
-    document.getElementById("pinEnter").onclick = () => {
-      if (document.getElementById("pinInput").value.trim() === FIXED_PIN) {
-        panelUnlocked = true;
-        openPanelMode();
-      } else {
-        document.getElementById("pinErr").textContent = "WRONG PIN";
-      }
-    };
-    document.getElementById("pinCamera").onclick = () => openCameraMode();
-
-    document.getElementById("snapFaceBtn").onclick = async () => {
-      const name = document.getElementById("faceName").value.trim();
-      if (!name) { document.getElementById("panelMsg").textContent = "Enter person name first."; return; }
-      await enrollFromElement(panelVideo, name);
-      document.getElementById("faceName").value = "";
-    };
-
-    document.getElementById("uploadFaceInput").onchange = async e => {
-      const file = e.target.files?.[0];
-      const name = document.getElementById("faceName").value.trim() || file?.name?.replace(/\.[^.]+$/, "") || "User";
-      if (!file) return;
-      const img = new Image();
-      img.onload = async () => {
-        await enrollFromElement(img, name);
-        URL.revokeObjectURL(img.src);
-        e.target.value = "";
-        document.getElementById("faceName").value = "";
-      };
-      img.src = URL.createObjectURL(file);
-    };
-
-    document.getElementById("facesList").onclick = async e => {
-      const b = e.target.closest("[data-i]");
-      if (!b) return;
-      const idx = +b.dataset.i;
-      const removed = faces[idx];
-      faces.splice(idx, 1);
-      saveLocalFaces();
-      if (removed?.id) sheetRequest({ action: "delete_face", id: removed.id }).catch(() => {});
-    };
-
-    document.getElementById("updateEspBtn").onclick = async () => {
-      const ip = normIp(document.getElementById("panelIp").value);
-      const token = document.getElementById("panelToken").value.trim();
-      const sheetKey = document.getElementById("panelKey").value.trim();
-      if (!ip || !token || !sheetKey) return;
-      cfg = { ...cfg, ip, token, sheetKey };
-      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      await sheetRequest({ action: "save_config", config: { mode: cfg.mode, ip, token } }).catch(() => {});
-      document.getElementById("panelMsg").textContent = "Saved & synced.";
-    };
-
-    document.getElementById("syncBtn").onclick = async () => {
-      const msg = document.getElementById("panelMsg");
-      msg.textContent = "Syncing...";
-      const ok = await pullFromSheet().catch(() => false);
-      msg.textContent = ok ? `Synced (${faces.length} faces).` : "Sync failed.";
-    };
-
-    document.getElementById("forceReloadBtn").onclick = async () => {
-      localStorage.removeItem(CFG_KEY);
-      if ("caches" in window) {
-        const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
-      }
-      location.replace(`${location.pathname}?v=${Date.now()}`);
-    };
-
-    document.getElementById("goCamBtn").onclick = () => openCameraMode();
-
-    if (!cfg?.ip || !cfg?.token || !cfg?.sheetKey) {
-      document.getElementById("bootIp").value = cfg?.ip || "";
-      document.getElementById("bootToken").value = cfg?.token || "";
-      document.getElementById("bootKey").value = cfg?.sheetKey || "";
-      bootModal.classList.add("open");
-    } else if (cfg.mode === "Control Panel" && !panelUnlocked) {
-      pinModal.classList.add("open");
-    } else {
-      openCameraMode();
-    }
-  </script>
-</body>
-</html>
+  // 2) سحب أوامر الفتح من السحابة بدون تعطيل البصمة
+  unsigned long now = millis();
+  if (now - lastPollAt >= POLL_INTERVAL_MS) {
+    lastPollAt = now;
+    pollCloudCommands();
+  }
+}
