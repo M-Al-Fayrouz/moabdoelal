@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>Mohamed Zedan — Cam</title>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Mohamed Zedan — Access</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
@@ -12,91 +13,131 @@
       background: #000; color: #fff; overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
     }
-    .cam-wrap { position: relative; width: 100%; height: 100dvh; background: #000; }
     video {
-      position: absolute; inset: 0; width: 100%; height: 100%;
+      position: fixed; inset: 0; width: 100%; height: 100%;
       object-fit: cover; transform: scaleX(-1);
     }
     .shutter {
-      position: absolute; inset: 0; pointer-events: none; z-index: 2;
+      position: fixed; inset: 0; z-index: 2; pointer-events: none;
       background: #000; opacity: 0; transition: opacity 0.35s ease;
     }
     .shutter.closed { opacity: 1; }
-    .ring-wrap {
-      position: absolute; inset: 0; pointer-events: none; z-index: 3;
+    .frame-wrap {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
       display: grid; place-items: center;
     }
-    .ring {
+    .frame {
       width: min(62vw, 320px); aspect-ratio: 3 / 4;
       border-radius: 46% / 40%;
-      border: 2px solid rgba(255,255,255,0.22);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+      border: 2px solid rgba(255,255,255,0.28);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
-    .ring.ok {
-      border-color: #22c55e;
-      box-shadow: 0 0 36px rgba(34,197,94,0.45);
-      transform: scale(1.02);
+    .frame.ok { border-color: #22c55e; box-shadow: 0 0 36px rgba(34,197,94,0.45); }
+    .frame.fail { border-color: #ef4444; box-shadow: 0 0 32px rgba(239,68,68,0.4); }
+    .banner {
+      position: fixed; bottom: 54px; left: 50%; transform: translateX(-50%);
+      z-index: 4; pointer-events: none;
+      padding: 10px 22px; border-radius: 999px;
+      background: rgba(0,0,0,0.65); backdrop-filter: blur(10px);
+      font-size: 16px; font-weight: 700; letter-spacing: 1.4px;
+      opacity: 0; transition: opacity 0.2s ease;
     }
+    .banner.show { opacity: 1; }
     .sig {
-      position: fixed; bottom: 14px; left: 16px; z-index: 4;
-      font-size: 11px; letter-spacing: 0.6px; color: rgba(255,255,255,0.55);
-      pointer-events: none;
+      position: fixed; bottom: 14px; left: 16px; z-index: 4; pointer-events: none;
+      font-size: 11px; letter-spacing: 0.7px; color: rgba(255,255,255,0.55);
     }
-    .secret-hit {
-      position: fixed; top: 0; right: 0; width: 72px; height: 72px; z-index: 5;
+    .dev-tag {
+      position: fixed; bottom: 14px; right: 16px; z-index: 4; pointer-events: none;
+      font-size: 10px; letter-spacing: 0.6px; color: rgba(255,255,255,0.35);
     }
-    /* شاشة إعداد بسيطة مرة واحدة فقط */
-    .setup {
-      position: fixed; inset: 0; z-index: 10; background: #070a10;
-      display: none; place-items: center; padding: 20px;
+    .lock-zone { position: fixed; top: 0; right: 0; width: 84px; height: 84px; z-index: 5; }
+
+    .modal {
+      position: fixed; inset: 0; z-index: 20; display: none; place-items: center;
+      background: rgba(4,7,14,0.92); backdrop-filter: blur(14px); padding: 20px;
     }
-    .setup.open { display: grid; }
-    .box {
-      width: 100%; max-width: 390px; background: #101622;
-      border: 1px solid rgba(255,255,255,0.12); border-radius: 20px;
+    .modal.open { display: grid; }
+    .card {
+      width: 100%; max-width: 410px; background: #0f1624;
+      border: 1px solid rgba(255,255,255,0.14); border-radius: 22px;
       padding: 22px; display: flex; flex-direction: column; gap: 12px;
     }
-    .box h3 { margin: 0; font-size: 18px; }
-    .box input {
+    .card h3 { margin: 0; font-size: 18px; }
+    .choice-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice {
+      padding: 14px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.16);
+      background: #090e18; color: #fff; font-weight: 700; cursor: pointer;
+    }
+    .choice.active { border-color: #22c55e; background: rgba(34,197,94,0.16); }
+    input {
       width: 100%; padding: 12px; border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.14); background: #080c14; color: #fff; font-size: 14px;
+      border: 1px solid rgba(255,255,255,0.16); background: #090e18; color: #fff; font-size: 14px;
     }
-    .row { display: flex; gap: 8px; }
     .btn {
-      flex: 1; padding: 12px; border-radius: 12px; border: none;
-      background: #22c55e; color: #051109; font-weight: 700; font-size: 14px; cursor: pointer;
+      padding: 12px; border-radius: 12px; border: none; font-weight: 700;
+      background: #22c55e; color: #041108; cursor: pointer;
     }
-    .btn.sec { background: #1e293b; color: #e2e8f0; }
+    .btn.dark { background: #1e293b; color: #e2e8f0; }
+    .row { display: flex; gap: 8px; }
     .faces { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow: auto; }
-    .face-row {
+    .face-item {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 8px 10px; border-radius: 10px; background: #080c14; font-size: 13px;
+      padding: 8px 10px; border-radius: 10px; background: #090e18; font-size: 13px;
     }
-    .del { background: transparent; color: #f87171; border: none; font-weight: 700; cursor: pointer; }
+    .del { background: none; border: none; color: #f87171; font-weight: 700; cursor: pointer; }
+    .err { color: #fca5a5; font-size: 12px; min-height: 16px; }
   </style>
 </head>
 <body>
-  <div class="cam-wrap">
-    <video id="video" playsinline muted></video>
-    <div id="shutter" class="shutter closed"></div>
-    <div class="ring-wrap"><div id="ring" class="ring"></div></div>
-    <div class="sig">Mohamed Zedan</div>
-    <div id="secretHit" class="secret-hit"></div>
+  <video id="video" playsinline muted></video>
+  <div id="shutter" class="shutter closed"></div>
+  <div class="frame-wrap"><div id="frame" class="frame"></div></div>
+  <div id="banner" class="banner"></div>
+  <div class="sig">Mohamed Zedan</div>
+  <div id="devTag" class="dev-tag"></div>
+  <div id="lockZone" class="lock-zone"></div>
+
+  <!-- 1) إعداد أول مرة فقط -->
+  <div id="setupModal" class="modal">
+    <div class="card">
+      <h3>Device Setup</h3>
+      <div class="choice-row">
+        <button id="pickPhone" class="choice active" type="button">Phone</button>
+        <button id="pickIpad" class="choice" type="button">iPad</button>
+      </div>
+      <input id="cfgIp" placeholder="ESP IP (e.g. 192.168.1.50)" />
+      <input id="cfgToken" type="password" placeholder="ESP Token" />
+      <input id="cfgPin" type="password" inputmode="numeric" placeholder="Control PIN (4+ digits)" />
+      <div id="setupErr" class="err"></div>
+      <button id="saveSetup" class="btn" type="button">Save & Start</button>
+    </div>
   </div>
 
-  <div id="setup" class="setup">
-    <div class="box">
-      <h3>إعداد الكاميرا والربط</h3>
-      <input id="ip" placeholder="IP الـ ESP (مثال: 192.168.1.50)" />
-      <input id="token" type="password" placeholder="TOKEN" />
+  <!-- 2) قفل PIN للتحكم -->
+  <div id="pinModal" class="modal">
+    <div class="card">
+      <h3>Enter PIN</h3>
+      <input id="pinInput" type="password" inputmode="numeric" placeholder="PIN" />
+      <div id="pinErr" class="err"></div>
       <div class="row">
-        <input id="name" placeholder="اسم الوجه" />
-        <button id="addFace" class="btn sec" type="button" style="flex:0 0 auto;">حفظ وجه</button>
+        <button id="pinSubmit" class="btn" type="button" style="flex:1">Unlock</button>
+        <button id="pinCancel" class="btn dark" type="button">Cancel</button>
       </div>
-      <div id="faces" class="faces"></div>
+    </div>
+  </div>
+
+  <!-- 3) إدارة الوشوش والإعدادات بعد الـ PIN -->
+  <div id="adminModal" class="modal">
+    <div class="card">
+      <h3>Faces & Device</h3>
       <div class="row">
-        <button id="save" class="btn" type="button">تشغيل</button>
-        <button id="closeSetup" class="btn sec" type="button">إغلاق</button>
+        <input id="faceName" placeholder="Name" />
+        <button id="addFace" class="btn" type="button">Capture</button>
+      </div>
+      <div id="facesList" class="faces"></div>
+      <div class="row">
+        <button id="closeAdmin" class="btn dark" type="button" style="flex:1">Done</button>
       </div>
     </div>
   </div>
@@ -104,28 +145,48 @@
   <script type="module">
     import { FaceLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
-    const CFG_KEY = "mz_cam_cfg_v1";
-    const FACES_KEY = "mz_cam_faces_v1";
+    const CFG_KEY = "mz_access_cfg_v1";
+    const FACES_KEY = "mz_access_faces_v1";
     const LEFT_EYE = [33, 160, 158, 133, 153, 144];
     const RIGHT_EYE = [362, 385, 387, 263, 373, 380];
 
     const video = document.getElementById("video");
     const shutter = document.getElementById("shutter");
-    const ring = document.getElementById("ring");
-    const setup = document.getElementById("setup");
-    const facesEl = document.getElementById("faces");
+    const frame = document.getElementById("frame");
+    const banner = document.getElementById("banner");
+    const devTag = document.getElementById("devTag");
+
+    const setupModal = document.getElementById("setupModal");
+    const pinModal = document.getElementById("pinModal");
+    const adminModal = document.getElementById("adminModal");
 
     let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || "null");
     let faces = JSON.parse(localStorage.getItem(FACES_KEY) || "[]");
+    let pickedDevice = "Phone";
+    let adminUnlocked = false;
+
     let landmarker = null;
     let lastLm = null;
     let closedFrames = 0;
     let blinkAt = 0;
     let lastUnlockAt = 0;
+    let lastFailAt = 0;
     let lastInferAt = 0;
-    let closeTimer = null;
+    let bannerTimer = null;
 
     const normIp = s => (s || "").trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+
+    function showBanner(text, mode) {
+      banner.textContent = text;
+      banner.classList.add("show");
+      frame.classList.remove("ok", "fail");
+      if (mode) frame.classList.add(mode);
+      clearTimeout(bannerTimer);
+      bannerTimer = setTimeout(() => {
+        banner.classList.remove("show");
+        frame.classList.remove("ok", "fail");
+      }, 1800);
+    }
 
     function sig(lm) {
       const n = lm[1];
@@ -149,33 +210,28 @@
     }
 
     function renderFaces() {
-      facesEl.innerHTML = faces.map((f, i) =>
-        `<div class="face-row"><span>${f.name}</span><button class="del" data-i="${i}">×</button></div>`
+      const list = document.getElementById("facesList");
+      list.innerHTML = faces.map((f, i) =>
+        `<div class="face-item"><span>${f.name}</span><button class="del" data-i="${i}">×</button></div>`
       ).join("");
     }
 
-    function flashOpen() {
-      ring.classList.add("ok");
-      shutter.classList.remove("closed");
-      clearTimeout(closeTimer);
-      closeTimer = setTimeout(() => {
-        ring.classList.remove("ok");
-        shutter.classList.add("closed");
-      }, 2400);
-    }
-
-    async function unlockEsp() {
+    async function sendUnlock() {
       if (!cfg?.ip || !cfg?.token) return;
       const now = Date.now();
       if (now - lastUnlockAt < 4000) return;
       lastUnlockAt = now;
-      flashOpen();
+      showBanner("THANK YOU", "ok");
       try {
         await fetch(`http://${cfg.ip}/unlock?token=${encodeURIComponent(cfg.token)}`, { mode: "no-cors", cache: "no-store" });
       } catch {}
     }
 
-    async function startCam() {
+    async function startEngine() {
+      devTag.textContent = cfg.device;
+      if (navigator.storage?.persist) {
+        try { await navigator.storage.persist(); } catch {}
+      }
       if (!landmarker) {
         const vision = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
         landmarker = await FaceLandmarker.createFromOptions(vision, {
@@ -210,47 +266,79 @@
           if (e < 0.21) closedFrames++;
           else { if (closedFrames >= 1) blinkAt = Date.now(); closedFrames = 0; }
 
-          const s = sig(lm);
-          const matched = faces.some(f => dist(s, f.sig) <= 0.24);
+          const matched = faces.some(f => dist(sig(lm), f.sig) <= 0.24);
           if (matched) {
-            ring.classList.add("ok");
-            if (Date.now() - blinkAt < 3500) unlockEsp();
-          } else {
-            ring.classList.remove("ok");
+            if (Date.now() - blinkAt < 3500) sendUnlock();
+          } else if (Date.now() - lastFailAt > 3500) {
+            lastFailAt = Date.now();
+            showBanner("PLEASE TRY AGAIN", "fail");
           }
         } else {
           lastLm = null;
-          ring.classList.remove("ok");
         }
       }
       requestAnimationFrame(loop);
     }
 
-    // ضغطة طويلة في الزاوية العلوية اليمنى لفتح الإعداد
+    // اختيار Phone / iPad في الإعداد الأول
+    const pickPhone = document.getElementById("pickPhone");
+    const pickIpad = document.getElementById("pickIpad");
+    pickPhone.onclick = () => { pickedDevice = "Phone"; pickPhone.classList.add("active"); pickIpad.classList.remove("active"); };
+    pickIpad.onclick = () => { pickedDevice = "iPad"; pickIpad.classList.add("active"); pickPhone.classList.remove("active"); };
+
+    document.getElementById("saveSetup").onclick = () => {
+      const ip = normIp(document.getElementById("cfgIp").value);
+      const token = document.getElementById("cfgToken").value.trim();
+      const pin = document.getElementById("cfgPin").value.trim();
+      const err = document.getElementById("setupErr");
+      if (!ip || !token || pin.length < 4) {
+        err.textContent = "PLEASE TRY AGAIN";
+        return;
+      }
+      cfg = { device: pickedDevice, ip, token, pin };
+      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      setupModal.classList.remove("open");
+      startEngine();
+    };
+
+    // ضغطة طويلة في الزاوية لطلب PIN
     let pressTimer = null;
-    const hit = document.getElementById("secretHit");
-    hit.addEventListener("pointerdown", () => {
+    const lockZone = document.getElementById("lockZone");
+    lockZone.addEventListener("pointerdown", () => {
       pressTimer = setTimeout(() => {
-        document.getElementById("ip").value = cfg?.ip || "";
-        document.getElementById("token").value = cfg?.token || "";
-        renderFaces();
-        setup.classList.add("open");
+        if (adminUnlocked) { renderFaces(); adminModal.classList.add("open"); return; }
+        document.getElementById("pinInput").value = "";
+        document.getElementById("pinErr").textContent = "";
+        pinModal.classList.add("open");
       }, 900);
     });
-    ["pointerup", "pointercancel", "pointerleave"].forEach(ev =>
-      hit.addEventListener(ev, () => clearTimeout(pressTimer))
-    );
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => lockZone.addEventListener(ev, () => clearTimeout(pressTimer)));
+
+    document.getElementById("pinSubmit").onclick = () => {
+      const val = document.getElementById("pinInput").value.trim();
+      if (val === cfg?.pin) {
+        adminUnlocked = true;
+        pinModal.classList.remove("open");
+        renderFaces();
+        adminModal.classList.add("open");
+      } else {
+        document.getElementById("pinErr").textContent = "PLEASE TRY AGAIN";
+      }
+    };
+    document.getElementById("pinCancel").onclick = () => pinModal.classList.remove("open");
 
     document.getElementById("addFace").onclick = () => {
-      const name = document.getElementById("name").value.trim();
+      if (!adminUnlocked) return;
+      const name = document.getElementById("faceName").value.trim();
       if (!name || !lastLm) return;
       faces.push({ name, sig: sig(lastLm) });
       localStorage.setItem(FACES_KEY, JSON.stringify(faces));
-      document.getElementById("name").value = "";
+      document.getElementById("faceName").value = "";
       renderFaces();
     };
 
-    facesEl.onclick = e => {
+    document.getElementById("facesList").onclick = e => {
+      if (!adminUnlocked) return;
       const b = e.target.closest("[data-i]");
       if (!b) return;
       faces.splice(+b.dataset.i, 1);
@@ -258,20 +346,13 @@
       renderFaces();
     };
 
-    document.getElementById("save").onclick = () => {
-      const ip = normIp(document.getElementById("ip").value);
-      const token = document.getElementById("token").value.trim();
-      if (!ip || !token) return;
-      cfg = { ip, token };
-      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-      setup.classList.remove("open");
-      startCam();
-    };
+    document.getElementById("closeAdmin").onclick = () => adminModal.classList.remove("open");
 
-    document.getElementById("closeSetup").onclick = () => setup.classList.remove("open");
-
-    if (cfg?.ip && cfg?.token) startCam();
-    else { renderFaces(); setup.classList.add("open"); }
+    if (cfg?.ip && cfg?.token && cfg?.pin) {
+      startEngine();
+    } else {
+      setupModal.classList.add("open");
+    }
   </script>
 </body>
 </html>
